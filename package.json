@@ -1,0 +1,27 @@
+{
+  "name": "aso-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted App Store Optimization toolkit: keyword rank tracking, keyword research and competitor monitoring for Google Play and the Apple App Store.",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run infra:up && concurrently -n api,web -c blue,magenta \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
+    "build": "npm run build -w apps/api && npm run build -w apps/web",
+    "test": "npm run test -w apps/api",
+    "lint": "npm run lint -w apps/api && npm run lint -w apps/web",
+    "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web",
+    "infra:up": "docker compose up -d postgres redis",
+    "infra:down": "docker compose down",
+    "start": "docker compose up -d --build",
+    "db:generate": "npm run db:generate -w apps/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  },
+  "engines": {
+    "node": ">=20.11"
+  }
+}

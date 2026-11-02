@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.env
+*.log
+.DS_Store
+apps/api/src/generated/
+
+# Redis snapshots written by a local redis-server
+dump.rdb
+
+# Editor settings
+.idea/
+
+# Private working notes, not part of the tool
+listing-proposal/

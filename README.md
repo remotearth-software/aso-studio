@@ -1,6 +1,6 @@
 # ASO Studio
 
-A self-hosted App Store Optimization toolkit for Google Play and the Apple App Store. It runs on your own machine and does what the paid ASO tools do for keyword tracking, research and competitor monitoring.
+A self-hosted App Store Optimization toolkit for Google Play and the Apple App Store. It runs on your own machine and does what the paid ASO tools do for keyword tracking, research and competitor monitoring, with no subscription and no account.
 
 - **Keyword rank tracking.** Daily position of your app for every keyword, in any country, with full history. Competitors are measured from the same results page, so comparisons are exact.
 - **Keyword popularity and difficulty.** Popularity (0–100) is estimated from store autocomplete. Difficulty (0–100) is computed from the strength of the current top 10. Opportunity combines the two.
@@ -11,29 +11,142 @@ A self-hosted App Store Optimization toolkit for Google Play and the Apple App S
 - **Ratings history.** Rating count and average over time.
 - **Scraper health monitoring.** Every store request is logged, so you find out quickly when a store changes its pages.
 
-## Quick start
+## Run it with Docker
 
-You need **Node 20.11+** and **Docker**.
+This is the easiest way to run ASO Studio. Docker builds and starts everything: the dashboard, the API, the background workers, Postgres and Redis. You don't need Node.js.
+
+### What you need
+
+- **Git**, to download the code.
+- **Docker** with **Docker Compose 2.24 or newer**. On macOS and Windows, install [Docker Desktop](https://www.docker.com/products/docker-desktop/), which includes Compose. On Linux, install Docker Engine and the Compose plugin. Check your version with:
+
+  ```bash
+  docker compose version
+  ```
+
+- **Free ports** 8080 (dashboard), 3000 (API), 5433 (Postgres) and 6380 (Redis). If one is taken, see [Troubleshooting](#troubleshooting).
+
+### Step 1. Download the code
 
 ```bash
-cp .env.example .env      # optional; defaults work out of the box
+git clone https://github.com/YOUR-ACCOUNT/aso-studio.git
+cd aso-studio
+```
+
+### Step 2. Set your timezone and country (optional)
+
+ASO Studio works without any configuration. The defaults are the Canadian store and Toronto time, so if you're elsewhere, create a settings file:
+
+```bash
+cp .env.example .env        # macOS / Linux
+copy .env.example .env      # Windows (Command Prompt or PowerShell)
+```
+
+Then open `.env` in a text editor and change these two lines:
+
+```bash
+TZ=America/Toronto        # your timezone, e.g. Europe/London, Asia/Dhaka, America/New_York
+DEFAULT_COUNTRY=ca        # two-letter store country, e.g. us, gb, bd, de
+```
+
+Leave the database and Redis lines as they are. Docker Compose sets those itself.
+
+### Step 3. Start ASO Studio
+
+```bash
+docker compose up -d --build
+```
+
+The first run downloads the base images and builds the app, so give it a few minutes. Later starts take seconds. If you have Node.js installed, `npm start` runs the same command.
+
+### Step 4. Check that it's running
+
+```bash
+docker compose ps
+```
+
+You should see four services: `api`, `web`, `postgres` and `redis`, all `Up`. The `api`, `postgres` and `redis` services should also say `(healthy)`. The API can take up to half a minute to get there, because it sets up the database on first start.
+
+You can also open http://localhost:8080/api/health. It should show `{"status":"ok","db":true,"redis":true,...}`.
+
+### Step 5. Open the dashboard
+
+Open **http://localhost:8080** in your browser.
+
+| What | URL |
+|---|---|
+| **Dashboard** | **http://localhost:8080** |
+| API documentation (Swagger) | http://localhost:8080/api/docs |
+| Health check | http://localhost:8080/api/health |
+| API, called directly | http://localhost:3000/api |
+
+### Step 6. Track your first app
+
+1. Go to **Apps** and click **Add app**.
+2. Choose **Google Play** or **App Store** and the country. Then paste a store link, a package name (like `com.example.app`) or an App Store ID, or search by app name.
+3. Open the app and type a few keywords into **Track keywords** in the **Keywords** tab, separated by commas.
+
+The first rank check starts right away. After that, everything refreshes daily at 6:00 in your timezone (set by `DAILY_REFRESH_CRON`). If your computer was off at that time, the missed refresh runs when ASO Studio next starts.
+
+To compare against rivals, open the **Competitors** tab of your app and click **Add competitor**. To find new keywords, use **Keyword research** in the sidebar.
+
+### Everyday commands
+
+Run these from the `aso-studio` folder.
+
+| Task | Command |
+|---|---|
+| Stop ASO Studio | `docker compose down` |
+| Start it again | `docker compose up -d` |
+| Update to the latest version | `git pull` then `docker compose up -d --build` |
+| Follow the API logs | `docker compose logs -f api` |
+| Back up the database | `docker compose exec -T postgres pg_dump -U aso aso > backup.sql` |
+| Delete **all** data and start fresh | `docker compose down -v` |
+
+Your data is stored in Docker volumes, so it survives restarts, updates and `docker compose down`. Only `down -v` deletes it.
+
+### Troubleshooting
+
+**"Port is already allocated" or "address already in use".** Another program is using one of the ports.
+- Port **3000** (API): add `API_HOST_PORT=3001` to `.env` and run `docker compose up -d` again. The dashboard keeps working, because it reaches the API inside Docker.
+- Port **8080** (dashboard): in `docker-compose.yml`, change `"8080:80"` under `web` to another port, such as `"8081:80"`, then open http://localhost:8081.
+- Port **5433** or **6380**: change the first number in the matching `ports` line of `docker-compose.yml` in the same way.
+
+**An error about `env_file` when starting.** Your Docker Compose is older than 2.24. Check with `docker compose version`, then update Docker Desktop, or the Compose plugin on Linux.
+
+**The dashboard opens but shows errors or no data.** Check `docker compose ps` and make sure `api` says `(healthy)`. If it doesn't, `docker compose logs api` shows why.
+
+**Ranks stop updating or a store shows *Failing*.** See [When a store changes its pages](#when-a-store-changes-its-pages).
+
+> **Keep it private.** ASO Studio has no login. Run it on your own computer or a private network, and don't expose its ports to the internet.
+
+## Run it for development
+
+To work on the code with live reload, you need **Node.js 20.11+** and **Docker**. Docker still runs Postgres and Redis; the API and dashboard run on your machine.
+
+```bash
+cp .env.example .env      # optional; the defaults work out of the box
 npm install
 npm run dev               # starts Postgres + Redis in Docker, then the API and dashboard
 ```
 
-Then open **http://localhost:5173**, add one of your apps, and add keywords. The first rank check runs right away. After that, everything refreshes daily at 6:00 (set by `DAILY_REFRESH_CRON`). If your computer was off at that time, the missed refresh runs when the app next starts.
+Then open **http://localhost:5173**. The API docs are at http://localhost:3000/api/docs.
 
-API docs (Swagger) are at http://localhost:3000/api/docs.
-
-### Run everything in Docker
+If the full Docker setup is also running, stop its API and dashboard first with `docker compose stop api web`, so port 3000 is free.
 
 ```bash
-npm start                 # docker compose up -d --build
+npm test                          # unit tests (scoring, parsing)
+npm run test:e2e -w apps/api      # end-to-end: real Postgres + Redis, fake store (run `npm run infra:up` first)
+npm run typecheck                 # API + web
+npm run db:generate               # after editing apps/api/src/db/schema.ts, creates a new SQL migration
+npm run db:studio -w apps/api     # browse the database
 ```
 
-Dashboard: http://localhost:8080, with API docs at http://localhost:8080/api/docs. The data lives in Docker volumes and survives restarts. Run `docker compose down` to stop. Add `-v` to that command only if you want to wipe the data.
+The end-to-end test uses a separate `aso_test` database. Create it once with:
 
-If port 3000 is already in use, set `API_HOST_PORT` in `.env`. The dashboard keeps working because it reaches the API over the Docker network.
+```bash
+docker compose exec postgres createdb -U aso aso_test
+```
 
 ## How it works
 
@@ -77,33 +190,26 @@ React dashboard (Vite)  ──►  NestJS API  ──►  Postgres (history)
 
 ### When a store changes its pages
 
-Open **System health**. If a store connection shows *Failing* or *Degraded* for more than a few hours, first update the Google Play scraper with `npm update google-play-scraper -w apps/api`. Failed checks are never recorded as "not ranked", so a broken scraper doesn't distort your history.
+Open **System health** in the dashboard. If a store connection shows *Failing* or *Degraded* for more than a few hours, the store has probably changed its pages.
 
-## Development
+- **Docker:** run `git pull` and `docker compose up -d --build` to get the latest fixes.
+- **Development:** update the Google Play scraper with `npm update google-play-scraper -w apps/api`.
 
-```bash
-npm test                          # unit tests (scoring, parsing)
-npm run test:e2e -w apps/api      # end-to-end: real Postgres + Redis, fake store (run `npm run infra:up` first)
-npm run typecheck                 # API + web
-npm run db:generate               # after editing apps/api/src/db/schema.ts, creates a new SQL migration
-npm run db:studio -w apps/api     # browse the database
-```
-
-The end-to-end test uses a separate `aso_test` database. Create it once with:
-
-```bash
-docker compose exec postgres createdb -U aso aso_test
-```
+Failed checks are never recorded as "not ranked", so a broken scraper doesn't distort your history.
 
 ## Configuration
 
-All settings are in `.env.example`, with comments. The ones you're most likely to change:
+All settings are in `.env.example`, with comments. Copy it to `.env` and change what you need. The settings you're most likely to change:
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `TZ` | `America/Toronto` | Timezone for the daily schedule and charts |
 | `DEFAULT_COUNTRY` | `ca` | Store country for new apps and research |
-| `DAILY_REFRESH_CRON` | `0 6 * * *` | When the daily refresh runs |
-| `TZ` | `America/Toronto` | Timezone for the schedule and daily charts |
+| `DEFAULT_LANGUAGE` | `en` | Store language for all store requests |
+| `DAILY_REFRESH_CRON` | `0 6 * * *` | When the daily refresh runs ([cron syntax](https://crontab.guru)) |
+| `API_HOST_PORT` | `3000` | Port the API is published on in Docker |
 | `RANK_SEARCH_DEPTH` | `200` | How deep to look for your app in search results |
 | `KEYWORD_METRICS_TTL_DAYS` | `7` | How often popularity and difficulty are recomputed |
 | `STORE_MIN_INTERVAL_MS` | `1500` | Minimum gap between requests to the same store |
+
+After changing `.env`, apply it with `docker compose up -d`.

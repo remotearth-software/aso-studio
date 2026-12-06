@@ -1,3 +1,4 @@
+import { htmlToText } from './html-text';
 import { importEsm } from './http';
 import { AppNotFoundError, Locale, StoreAdapter, StoreAppDetails, StoreAppSummary, StoreHttpError } from './store.types';
 
@@ -55,7 +56,8 @@ export class PlayStoreAdapter implements StoreAdapter {
       return {
         storeId: a.appId,
         title: a.title,
-        subtitle: a.summary ?? null,
+        // Play sends the short description and release notes as HTML (entities, <br>).
+        subtitle: a.summary ? htmlToText(a.summary) : null,
         description: a.description ?? '',
         developer: a.developer ?? null,
         iconUrl: a.icon ?? null,
@@ -67,7 +69,7 @@ export class PlayStoreAdapter implements StoreAdapter {
         minInstalls: typeof a.minInstalls === 'number' ? a.minInstalls : null,
         price: typeof a.price === 'number' ? a.price : null,
         genre: a.genre ?? null,
-        releaseNotes: a.recentChanges ?? null,
+        releaseNotes: a.recentChanges ? htmlToText(a.recentChanges) : null,
         storeUpdatedAt: a.updated ? new Date(a.updated) : null,
         url: a.url ?? null,
       };

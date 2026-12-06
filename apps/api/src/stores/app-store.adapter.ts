@@ -1,3 +1,4 @@
+import { decodeEntities } from './html-text';
 import { httpGet, httpGetJson } from './http';
 import { AppNotFoundError, Locale, StoreAdapter, StoreAppDetails, StoreAppSummary } from './store.types';
 
@@ -31,16 +32,12 @@ interface ItunesResult {
   trackViewUrl?: string;
 }
 
-const XML_ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" };
-const decodeXml = (s: string) =>
-  s.replace(/&(amp|lt|gt|quot|apos);|&#(\d+);/g, (m, _n, code) => (code ? String.fromCharCode(+code) : XML_ENTITIES[m]));
-
 /** Extracts autocomplete terms from Apple's plist hints response. */
 export function parseHints(plist: string): string[] {
   const terms: string[] = [];
   const re = /<key>term<\/key>\s*<string>([\s\S]*?)<\/string>/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(plist))) terms.push(decodeXml(m[1].trim()));
+  while ((m = re.exec(plist))) terms.push(decodeEntities(m[1].trim()));
   return terms;
 }
 
@@ -48,7 +45,7 @@ export function parseHints(plist: string): string[] {
 export function extractSubtitle(html: string): string | null {
   // Recommended apps lower on the page have subtitles too, so a page with a header must answer from the header alone.
   const header = html.match(/<\/h1>\s*<(?:h2|p)[^>]*class="[^"]*subtitle[^"]*"[^>]*>\s*([\s\S]*?)\s*<\/(?:h2|p)>/i);
-  if (header) return decodeXml(header[1].replace(/<[^>]+>/g, '').trim()) || null;
+  if (header) return decodeEntities(header[1].replace(/<[^>]+>/g, '').trim()) || null;
   if (/<h1[\s>]/i.test(html)) return null;
 
   const patterns = [
@@ -61,7 +58,7 @@ export function extractSubtitle(html: string): string | null {
       const raw = m[1].replace(/<[^>]+>/g, '').trim();
       let text = raw;
       try {
-        text = p.source.startsWith('"subtitle"') ? JSON.parse(`"${raw}"`) : decodeXml(raw);
+        text = p.source.startsWith('"subtitle"') ? JSON.parse(`"${raw}"`) : decodeEntities(raw);
       } catch {
         /* keep raw */
       }

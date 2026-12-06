@@ -29,7 +29,7 @@ This is the easiest way to run ASO Studio. Docker builds and starts everything: 
 ### Step 1. Download the code
 
 ```bash
-git clone https://github.com/YOUR-ACCOUNT/aso-studio.git
+git clone https://github.com/remotearth-software/aso-studio.git
 cd aso-studio
 ```
 
